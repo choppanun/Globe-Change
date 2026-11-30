@@ -1,0 +1,86 @@
+:root {
+  color-scheme: dark;
+  --bg: #11151c;
+  --panel: #171c25;
+  --line: #2a3140;
+  --text: #e6e9ef;
+  --muted: #9aa3b2;
+  --accent: #3b82f6;
+  --decrease: rgb(220, 38, 38);
+  --increase: rgb(22, 163, 74);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
+
+#app { display: grid; grid-template-columns: 1fr 340px; grid-template-rows: 100vh; height: 100vh; }
+/* Fixed size + overflow hidden: otherwise Cesium's canvas and the grid cell grow each other. */
+#globe { position: relative; min-width: 0; height: 100vh; overflow: hidden; }
+#panel {
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  padding: 16px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+h1 { font-size: 18px; margin: 0; letter-spacing: 0.02em; }
+h2 { font-size: 15px; margin: 0 0 4px; }
+h3 { font-size: 13px; margin: 0 0 6px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+p { margin: 0; line-height: 1.4; }
+.muted { color: var(--muted); }
+.meta { margin-top: 6px; font-variant-numeric: tabular-nums; }
+
+button {
+  font: inherit;
+  color: var(--text);
+  background: #222a37;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: 0.5; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); font-weight: 600; padding: 8px 12px; }
+
+fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+fieldset:disabled { opacity: 0.5; }
+legend { color: var(--muted); padding: 0 4px; }
+label { cursor: pointer; }
+.legend { display: flex; gap: 12px; color: var(--muted); font-size: 12px; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.swatch.decrease { background: var(--decrease); }
+.swatch.increase { background: var(--increase); }
+.zoom { display: flex; gap: 8px; margin-top: 4px; }
+
+.spinner { color: var(--muted); }
+.spinner::before {
+  content: "";
+  display: inline-block;
+  width: 12px; height: 12px;
+  margin-right: 8px;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  vertical-align: -2px;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.error { background: #3a1518; border: 1px solid #7f1d1d; color: #fecaca; padding: 8px 10px; border-radius: 6px; }
+
+dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+dt { color: var(--muted); }
+dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.area { margin-top: 10px; font-weight: 600; }
+
+.token-warning {
+  position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+  background: rgba(120, 53, 15, 0.92); color: #fde68a;
+  padding: 6px 12px; border-radius: 6px; font-size: 12px; z-index: 10; pointer-events: none;
+}
+[hidden] { display: none !important; }

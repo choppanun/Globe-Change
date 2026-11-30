@@ -31,9 +31,9 @@ def client(tmp_path: Path) -> TestClient:
     return make_client(tmp_path)
 
 
-def test_presets_lists_rondonia(client: TestClient) -> None:
+def test_presets_lists_abuna(client: TestClient) -> None:
     [p, *_] = client.get("/api/presets").json()
-    assert p["id"] == "rondonia" and p["detector"] == "ndvi"
+    assert p["id"] == "abuna" and p["detector"] == "ndvi"
     assert len(p["bbox"]) == 4 and p["before"] < p["after"]
 
 
