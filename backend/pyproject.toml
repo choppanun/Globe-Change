@@ -33,6 +33,7 @@ filterwarnings = [
     # third-party deprecations we can't fix (affine `*` operator, pydantic v1-style config)
     "ignore:Use `@` matmul:PendingDeprecationWarning",
     "ignore:Support for class-based `config` is deprecated:DeprecationWarning",
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
 ]
 
 [tool.ruff]

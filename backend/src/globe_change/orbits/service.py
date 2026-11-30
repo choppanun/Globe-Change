@@ -28,9 +28,9 @@ class OrbitInfo:
 @dataclass(frozen=True)
 class OrbitUnavailable:
     reason: str
-
-
-UNKNOWN_PLATFORM_PREFIX = "unknown platform"
+    # True when a retry could succeed (credentials, network, Space-Track hiccup), so
+    # results carrying it must not be cached. False when the answer is final.
+    transient: bool = True
 
 
 def orbit_for_scene(
@@ -45,7 +45,7 @@ def orbit_for_scene(
             return OrbitUnavailable("no Space-Track element set within ±3 days of acquisition")
         when, miss = find_overpass(tle, acquired, centroid)
     except UnknownPlatformError:
-        return OrbitUnavailable(f"{UNKNOWN_PLATFORM_PREFIX}: {platform}")
+        return OrbitUnavailable(f"unknown platform: {platform}", transient=False)
     except TleUnavailableError as e:
         return OrbitUnavailable(e.reason)
     except Exception as e:  # bad elements, propagation failure: report, don't 500
@@ -54,6 +54,7 @@ def orbit_for_scene(
     if miss > MAX_MISS_KM:
         return OrbitUnavailable(
             f"closest pass was {miss:.0f} km from the AOI (more than {MAX_MISS_KM:.0f} km "
-            "half-swath); not drawing a position that can't be right"
+            "half-swath); not drawing a position that can't be right",
+            transient=False,
         )
     return OrbitInfo(norad_id, (tle.line1, tle.line2), tle.epoch, when, miss)

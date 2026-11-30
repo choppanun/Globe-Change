@@ -55,3 +55,15 @@ def test_bad_tle_is_unavailable_not_raised() -> None:
     bad = Tle(42063, "1 garbage", "2 garbage", T0)
     r = orbit_for_scene("Sentinel-2B", ACQUIRED, (0.0, 0.0), FakeTleSource(bad))
     assert isinstance(r, OrbitUnavailable)
+
+
+def test_transient_flags() -> None:
+    # Permanent: re-running can't change the answer, so results may be cached.
+    far = orbit_for_scene("Sentinel-2B", ACQUIRED, (0.0, 60.0), FakeTleSource(vanguard()))
+    unknown = orbit_for_scene("landsat-8", ACQUIRED, (0.0, 0.0), FakeTleSource(vanguard()))
+    assert isinstance(far, OrbitUnavailable) and not far.transient
+    assert isinstance(unknown, OrbitUnavailable) and not unknown.transient
+    # Transient: credentials/network may be fixed, so the next run must retry.
+    for src in (NullTleSource(), FakeTleSource(None)):
+        r = orbit_for_scene("Sentinel-2B", ACQUIRED, (0.0, 0.0), src)
+        assert isinstance(r, OrbitUnavailable) and r.transient
