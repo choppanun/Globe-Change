@@ -3,10 +3,12 @@
 from collections.abc import Callable
 
 from globe_change.detectors.base import ChangeDetector
-from globe_change.detectors.indices import NdviDetector
+from globe_change.detectors.indices import MndwiDetector, NbrDetector, NdviDetector
 
 _FACTORIES: dict[str, Callable[[], ChangeDetector]] = {
     "ndvi": NdviDetector,
+    "mndwi": MndwiDetector,
+    "nbr": NbrDetector,
 }
 
 DETECTOR_NAMES: tuple[str, ...] = tuple(_FACTORIES)

@@ -31,4 +31,40 @@ PRESETS: list[Preset] = [
         after=date(2023, 7, 25),
         detector="ndvi",
     ),
+    # Overton Arm: its northern end dried out between 2019 and the July 2022 record low.
+    # (Boulder Basin, tried first, only shows a thin shoreline rim.)
+    Preset(
+        id="lake-mead",
+        name="Lake Mead shoreline retreat, USA",
+        description="Drought drops the reservoir about 13 m to its July 2022 record low; the "
+        "Overton Arm's northern reach turns from water to mudflat.",
+        bbox=BBox(-114.47, 36.25, -114.27, 36.50),
+        before=date(2019, 6, 15),
+        after=date(2022, 7, 15),
+        detector="mndwi",
+    ),
+    # June 2016 was too cloudy (best scene 82% invalid), so 'before' is April 2016, before
+    # most of the island building. Box centred on both island groups.
+    Preset(
+        id="marker-wadden",
+        name="Marker Wadden islands, Netherlands",
+        description="Artificial islands built from lake-bed sediment in the Markermeer, "
+        "2016–2021. Also picks up the reinforced Houtribdijk shoreline.",
+        bbox=BBox(5.32, 52.55, 5.44, 52.67),
+        before=date(2016, 4, 15),
+        after=date(2021, 6, 15),
+        detector="mndwi",
+    ),
+    # 'before' window (±15 days) ends before the fire started on 22 July 2024. Box kept to
+    # the valley: snow melt on the surrounding peaks also lowers NBR and reads as "burned".
+    Preset(
+        id="jasper",
+        name="Jasper wildfire, Canada",
+        description="The July 2024 fire that reached Jasper townsite; burn scar south and "
+        "east of town along the Athabasca valley.",
+        bbox=BBox(-118.13, 52.76, -117.93, 52.93),
+        before=date(2024, 7, 5),
+        after=date(2024, 9, 1),
+        detector="nbr",
+    ),
 ]
