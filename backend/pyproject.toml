@@ -14,6 +14,7 @@ dependencies = [
     "pydantic-settings>=2.16.3",
     "pyproj>=3.8.0",
     "pystac-client>=0.9.1",
+    "rasterio>=1.5.2",
     "rioxarray>=0.23.0",
     "skyfield>=1.55",
     "uvicorn[standard]>=0.55.0",
@@ -28,6 +29,11 @@ build-backend = "uv_build"
 testpaths = ["tests"]
 markers = ["network: hits real external services"]
 addopts = "-m 'not network'"
+filterwarnings = [
+    # third-party deprecations we can't fix (affine `*` operator, pydantic v1-style config)
+    "ignore:Use `@` matmul:PendingDeprecationWarning",
+    "ignore:Support for class-based `config` is deprecated:DeprecationWarning",
+]
 
 [tool.ruff]
 line-length = 100
