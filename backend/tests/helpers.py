@@ -81,3 +81,25 @@ def make_band_dataset(
 
 
 BBOX = BBox(-63.20, -10.00, -62.95, -9.75)
+
+
+# Public Vallado SGP4 verification TLE (Vanguard 1, sat 00005) — not Space-Track data.
+def vanguard():  # type: ignore[no-untyped-def]
+    from globe_change.orbits.spacetrack import Tle
+
+    return Tle(
+        5,
+        "1 00005U 58002B   00179.78495062  .00000023  00000-0  28098-4 0  4753",
+        "2 00005  34.2682 348.7242 1859667 331.7664  19.3264 10.82419157413667",
+        datetime(2000, 6, 27, 18, 50, 19, tzinfo=UTC),
+    )
+
+
+def subpoint(tle, t: datetime) -> tuple[float, float]:  # type: ignore[no-untyped-def]
+    """(lon, lat) of the sub-satellite point, computed independently with skyfield."""
+    from skyfield.api import EarthSatellite, load, wgs84
+
+    ts = load.timescale()
+    sat = EarthSatellite(tle.line1, tle.line2, ts=ts)
+    p = wgs84.subpoint_of(sat.at(ts.from_datetime(t)))
+    return (p.longitude.degrees, p.latitude.degrees)
