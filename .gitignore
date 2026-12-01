@@ -16,3 +16,7 @@ __pycache__/
 .DS_Store
 .superpowers/
 docs/superpowers
+# ml data, artifacts and trained weights (OSCD labels are CC BY-NC-SA; derived weights too)
+ml/data/
+ml/artifacts/
+backend/models/

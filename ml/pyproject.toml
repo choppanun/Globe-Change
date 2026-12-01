@@ -1,0 +1,56 @@
+[project]
+name = "gc-ml"
+version = "0.1.0"
+description = "Training and evaluation of Globe-Change's learned urban-change detector (OSCD)"
+requires-python = ">=3.12"
+dependencies = [
+    "globe-change>=0.1.0",
+    "httpx>=0.29.0",
+    "numpy>=2.5.5",
+    "onnx>=1.23.2",
+    "onnxruntime>=1.32.0",
+    "pillow>=13.0.0",
+    "rasterio>=1.5.2",
+    "torch>=2.15.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+globe-change = { path = "../backend", editable = true }
+# CPU-only PyTorch on Linux (CI): the default Linux wheel pulls in gigabytes of CUDA.
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = [
+    "ignore:Use `@` matmul:PendingDeprecationWarning",
+    "ignore:Support for class-based `config` is deprecated:DeprecationWarning",
+    "ignore::rasterio.errors.NotGeoreferencedWarning",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+ignore_missing_imports = true
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]

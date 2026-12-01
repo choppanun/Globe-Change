@@ -1,9 +1,10 @@
-.PHONY: setup dev dev-backend dev-frontend test test-backend test-frontend lint lint-backend lint-frontend clean-cache
+.PHONY: setup dev dev-backend dev-frontend test test-backend test-frontend lint lint-backend lint-frontend test-ml lint-ml ml-data clean-cache
 
 # Install backend (uv) and frontend (npm) dependencies.
 setup:
 	cd backend && uv sync
 	cd frontend && npm ci
+	cd ml && uv sync
 
 # Backend on :8000, frontend on :5173 (proxies /api and /results to the backend).
 dev:
@@ -30,6 +31,16 @@ lint-backend:
 
 lint-frontend:
 	cd frontend && npx tsc --noEmit && npx eslint .
+
+test-ml:
+	cd ml && uv run pytest
+
+lint-ml:
+	cd ml && uv run ruff check . && uv run mypy src
+
+# Learned detector: download OSCD + build L2A-realigned pairs, train, evaluate.
+ml-data:
+	cd ml && uv run python -m gc_ml.oscd && uv run python -m gc_ml.prepare
 
 clean-cache:
 	rm -rf backend/.cache
