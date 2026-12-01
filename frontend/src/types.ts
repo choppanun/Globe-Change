@@ -1,7 +1,7 @@
 // Mirrors the backend's JSON (snake_case kept on purpose: these are wire types).
 
 export type BBox = [number, number, number, number]; // minLon, minLat, maxLon, maxLat
-export type Detector = "ndvi" | "mndwi" | "nbr";
+export type Detector = "ndvi" | "mndwi" | "nbr" | "urban";
 export type Side = "before" | "after";
 
 export interface Preset {

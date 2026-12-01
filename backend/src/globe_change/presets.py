@@ -67,4 +67,18 @@ PRESETS: list[Preset] = [
         after=date(2024, 9, 1),
         detector="nbr",
     ),
+    # Run with the trained model (`make train`) on candidate sites: a new city built on open
+    # desert suits it best, since farmland changing crops is its main false alarm (see
+    # ml/RESULTS.md). Both March scenes are cloud-free; the box covers the government
+    # district, the first residential districts and the new ring-road/monorail corridor.
+    Preset(
+        id="new-capital",
+        name="New Administrative Capital, Egypt",
+        description="A new capital built on open desert east of Cairo from 2017 on. Uses the "
+        "learned detector, which needs a trained model (`make train`).",
+        bbox=BBox(31.66, 29.98, 31.84, 30.10),
+        before=date(2017, 3, 15),
+        after=date(2023, 3, 15),
+        detector="urban",
+    ),
 ]

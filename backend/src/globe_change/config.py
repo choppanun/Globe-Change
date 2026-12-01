@@ -15,3 +15,4 @@ class Settings(BaseSettings):
     spacetrack_user: str | None = None
     spacetrack_password: str | None = None
     cache_dir: Path = Path(".cache")
+    models_dir: Path = Path("models")  # urban.onnx + urban.json from `make train`

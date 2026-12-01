@@ -5,6 +5,7 @@ describe("maskLegend", () => {
   it("ndvi", () => expect(maskLegend("ndvi")).toEqual({ decrease: "Vegetation loss", increase: "Vegetation gain" }));
   it("mndwi", () => expect(maskLegend("mndwi")).toEqual({ decrease: "Water → land", increase: "Land → water" }));
   it("nbr", () => expect(maskLegend("nbr")).toEqual({ decrease: "Burned", increase: null }));
+  it("urban", () => expect(maskLegend("urban")).toEqual({ decrease: "Urban change", increase: null }));
 });
 
 describe("detectorLabel", () => {
@@ -12,5 +13,6 @@ describe("detectorLabel", () => {
     expect(detectorLabel("ndvi")).toMatch(/NDVI/);
     expect(detectorLabel("mndwi")).toMatch(/MNDWI/);
     expect(detectorLabel("nbr")).toMatch(/NBR/);
+    expect(detectorLabel("urban")).toBe("Learned: urban change (U-Net)");
   });
 });

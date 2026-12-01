@@ -169,3 +169,34 @@ def test_live_tles_unavailable_is_503(tmp_path: Path) -> None:
     deps = Deps(FakeStac(), FakeLoader(), NullTleSource(), live=FakeLive(fail=True))
     r = TestClient(create_app(Settings(cache_dir=tmp_path), deps)).get("/api/live/tles")
     assert r.status_code == 503 and "CelesTrak" in r.json()["detail"]
+
+
+URBAN_JSON = {**REQ_JSON, "detector": "urban"}
+
+
+def test_urban_without_model_is_422(tmp_path: Path) -> None:
+    deps = Deps(FakeStac(), FakeLoader(), NullTleSource())
+    app = create_app(Settings(cache_dir=tmp_path, models_dir=tmp_path / "models"), deps)
+    resp = TestClient(app).post("/api/analyze", json=URBAN_JSON)
+    assert resp.status_code == 422
+    assert "urban detector not trained" in resp.json()["detail"]
+    assert "make train" in resp.json()["detail"]
+
+
+def test_urban_cache_key_changes_with_model(tmp_path: Path) -> None:  # Review Focus 4
+    from tests.onnx_fixtures import make_model
+
+    models = tmp_path / "models"
+    make_model(models, threshold=0.5)
+    loader = FakeLoader()
+    deps = Deps(FakeStac(), loader, AlwaysTle())
+    client = TestClient(create_app(Settings(cache_dir=tmp_path, models_dir=models), deps))
+    first = client.post("/api/analyze", json=URBAN_JSON)
+    assert first.status_code == 200, first.text
+    assert first.json()["change"]["detector"] == "urban"
+    calls = loader.band_calls
+    assert client.post("/api/analyze", json=URBAN_JSON).json() == first.json()  # cached
+    assert loader.band_calls == calls
+    make_model(models, threshold=0.3)  # "retrained"
+    second = client.post("/api/analyze", json=URBAN_JSON)
+    assert loader.band_calls > calls and second.json()["id"] != first.json()["id"]

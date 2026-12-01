@@ -22,6 +22,7 @@ from globe_change.api.models import (
     SceneModel,
 )
 from globe_change.config import PIPELINE_VERSION, Settings
+from globe_change.detectors.learned import ModelNotTrainedError, model_fingerprint
 from globe_change.geo import BBox
 from globe_change.orbits.celestrak import (
     CelesTrakClient,
@@ -60,14 +61,18 @@ def default_deps(settings: Settings) -> Deps:
     )
 
 
-def result_id(req: AnalyzeRequest) -> str:
-    normalized = {
+def result_id(req: AnalyzeRequest, model: str | None = None) -> str:
+    """Cache key. `model` is the learned model's fingerprint, so retraining never serves
+    results computed with an older model."""
+    normalized: dict[str, object] = {
         "bbox": [round(x, 6) for x in req.bbox],
         "before": req.before.isoformat(),
         "after": req.after.isoformat(),
         "detector": req.detector,
         "v": PIPELINE_VERSION,
     }
+    if req.detector == "urban":
+        normalized["model"] = model
     return hashlib.sha256(json.dumps(normalized, sort_keys=True).encode()).hexdigest()[:16]
 
 
@@ -133,7 +138,8 @@ def create_app(settings: Settings | None = None, deps: Deps | None = None) -> Fa
 
     @app.post("/api/analyze", response_model=AnalyzeResponse)
     async def analyze_endpoint(req: AnalyzeRequest) -> AnalyzeResponse:
-        rid = result_id(req)
+        model = model_fingerprint(settings.models_dir) if req.detector == "urban" else None
+        rid = result_id(req, model)
         out_dir = results_dir / rid
         cached = out_dir / "result.json"
         if cached.exists():
@@ -141,9 +147,10 @@ def create_app(settings: Settings | None = None, deps: Deps | None = None) -> Fa
         request = AnalysisRequest(BBox.from_list(req.bbox), req.before, req.after, req.detector)
         try:
             result = await run_in_threadpool(
-                analyze, request, deps.stac, deps.loader, deps.tles, out_dir
+                analyze, request, deps.stac, deps.loader, deps.tles, out_dir,
+                settings.models_dir,
             )
-        except SceneError as e:
+        except (SceneError, ModelNotTrainedError) as e:
             raise HTTPException(status_code=422, detail=str(e)) from e
         response = _response(rid, result)
         if _cacheable(result):

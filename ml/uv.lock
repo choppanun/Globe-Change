@@ -461,6 +461,7 @@ dependencies = [
     { name = "netcdf4" },
     { name = "numpy" },
     { name = "odc-stac" },
+    { name = "onnxruntime" },
     { name = "pillow" },
     { name = "planetary-computer" },
     { name = "pydantic-settings" },
@@ -481,6 +482,7 @@ requires-dist = [
     { name = "netcdf4", specifier = ">=1.7.5.1.post1" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "odc-stac", specifier = ">=0.5.3" },
+    { name = "onnxruntime", specifier = ">=1.32.0" },
     { name = "pillow", specifier = ">=13.0.0" },
     { name = "planetary-computer", specifier = ">=1.0.0" },
     { name = "pydantic-settings", specifier = ">=2.16.3" },
@@ -496,6 +498,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "mypy", specifier = ">=2.4.1" },
+    { name = "onnx", specifier = ">=1.23.2" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = ">=0.17.6" },
 ]

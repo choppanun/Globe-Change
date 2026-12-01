@@ -5,8 +5,8 @@ from globe_change.presets import PRESETS
 
 
 def test_all_presets_valid() -> None:
-    assert len(PRESETS) == 4
-    assert len({p.id for p in PRESETS}) == 4
+    assert len(PRESETS) == 5
+    assert len({p.id for p in PRESETS}) == 5
     for p in PRESETS:
         validate_bbox(p.bbox)
         assert EARLIEST_DATE <= p.before < p.after

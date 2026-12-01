@@ -1,6 +1,6 @@
 import type { Detector } from "./types";
 
-export const DETECTORS: Detector[] = ["ndvi", "mndwi", "nbr"];
+export const DETECTORS: Detector[] = ["ndvi", "mndwi", "nbr", "urban"];
 
 export function maskLegend(d: Detector): { decrease: string; increase: string | null } {
   switch (d) {
@@ -10,6 +10,8 @@ export function maskLegend(d: Detector): { decrease: string; increase: string | 
       return { decrease: "Water → land", increase: "Land → water" };
     case "nbr":
       return { decrease: "Burned", increase: null };
+    case "urban":
+      return { decrease: "Urban change", increase: null };
   }
 }
 
@@ -21,5 +23,7 @@ export function detectorLabel(d: Detector): string {
       return "MNDWI: water change";
     case "nbr":
       return "NBR: burn scars";
+    case "urban":
+      return "Learned: urban change (U-Net)";
   }
 }

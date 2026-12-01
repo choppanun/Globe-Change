@@ -2,7 +2,7 @@
 
 Pick an area on a 3D globe and two dates. Globe-Change finds the clearest Sentinel-2 scene
 near each date, maps what changed between them (forest loss, shrinking water, new land, burn
-scars), and shows **which satellite took each image, its orbit, and where it was at that moment.**
+scars, and new construction with a learned model), and shows **which satellite took each image, its orbit, and where it was at that moment.**
 
 ![Demo: Ponta do Abunã deforestation preset with before/after swipe, change mask, and the orbits of the two satellites that took the images](docs/demo.gif)
 
@@ -51,6 +51,9 @@ Each was tuned against real scenes; the reasoning sits next to each one in
 | Lake Mead shoreline retreat, USA | MNDWI | 2019-06 → 2022-07 | ~18 km² water → land |
 | Marker Wadden islands, Netherlands | MNDWI | 2016-04 → 2021-06 | ~4.5 km² new land |
 | Jasper wildfire, Canada | NBR | 2024-07 → 2024-09 | ~154 km² burned |
+| New Administrative Capital, Egypt | learned (`urban`) | 2017-03 → 2023-03 | ~54 km² urban change |
+
+The last preset needs a trained model; see [Learned detector](#learned-detector).
 
 You can also **Draw area** (two clicks, each side ≤ 30 km) and pick your own dates and
 detector.
@@ -103,15 +106,50 @@ A few decisions that matter for correctness:
 
 ## Detectors
 
-All three implement one `ChangeDetector` protocol
-([`detectors/base.py`](backend/src/globe_change/detectors/base.py)), which is also where a
-learned model would plug in.
+All four implement one `ChangeDetector` protocol
+([`detectors/base.py`](backend/src/globe_change/detectors/base.py)).
 
 | Detector | Index | Change rule |
 |---|---|---|
 | `ndvi` | (NIR − Red) / (NIR + Red) | ΔNDVI ≤ −0.2 → vegetation loss; ≥ +0.2 → gain |
 | `mndwi` | (Green − SWIR1) / (Green + SWIR1) | sign flip: > 0 → ≤ 0 is water → land; ≤ 0 → > 0 is land → water |
 | `nbr` | (NIR − SWIR2) / (NIR + SWIR2) | dNBR = before − after ≥ 0.27 → burned (USGS moderate-low severity and up) |
+| `urban` | learned: FC-Siam-diff U-Net on 6 bands | change probability ≥ the threshold chosen on validation cities → urban change |
+
+### Learned detector
+
+`urban` is a Siamese U-Net (FC-Siam-diff, 1.9 M parameters) trained on the
+[OSCD](https://rcdaudt.github.io/oscd/) urban change labels. The labels sit on re-fetched L2A
+imagery loaded with the app's own pipeline, so the model trains on what it sees in the app. It runs in
+the backend with onnxruntime (no PyTorch). On the 9 OSCD test cities, scored once:
+
+| Method | Precision | Recall | F1 | IoU |
+|---|---|---|---|---|
+| FC-Siam-diff (`urban`) | 0.35 | 0.62 | **0.45** | 0.29 |
+| ΔNDBI index baseline | 0.09 | 0.17 | 0.12 | 0.06 |
+
+It finds large construction on open ground well, and it misreads farmland whose crops changed
+between dates as urban change. [`ml/RESULTS.md`](ml/RESULTS.md) has the full evaluation:
+data provenance, per-city scores and failure cases.
+
+**Weights aren't shipped.** OSCD's labels are licensed CC BY-NC-SA, so neither the data nor
+a model trained on it is committed. To train it yourself (downloads about 1.4 GB, then
+trains for a few minutes on an Apple-silicon GPU or longer on CPU):
+
+```bash
+make ml-data
+```
+
+```bash
+make train
+```
+
+```bash
+make eval
+```
+
+`make train` copies `urban.onnx` and `urban.json` into `backend/models/`. Without them,
+`urban` requests return a clear "not trained" error and the other detectors work as before.
 
 ## Testing
 
@@ -122,6 +160,8 @@ make test
 ```bash
 make lint
 ```
+
+The ML code has its own suite (no dataset or GPU needed): `make test-ml` and `make lint-ml`.
 
 The backend suite runs fully offline: STAC, band loading and Space-Track sit behind
 protocols, and the tests inject fakes. Space-Track tests use synthetic responses and the
@@ -138,6 +178,8 @@ cd backend && uv run pytest -m network
 
 - **Small areas only.** Each side is capped at 30 km, and the request is synchronous (no job
   queue), so the first run of a new area blocks for up to a minute.
+- **The learned detector saw little data.** It was trained on 10 OSCD cities and confuses
+  farmland change with construction; read its maps as candidates, not a census.
 - **Thresholds are global.** The index thresholds aren't tuned per biome or season. Matching
   the day of year between dates helps, since seasonal browning otherwise reads as loss.
 - **Snow melt looks like change.** Snow isn't masked, so snow melting between dates lowers
@@ -146,16 +188,11 @@ cd backend && uv run pytest -m network
 - **Large images.** Results are full-resolution PNGs (about 15 MB per image for a 30 km
   area), which is fine locally but not tuned for the web.
 
-## Roadmap
-
-- **Learned detector.** Train a Siamese U-Net on the OSCD change-detection dataset and
-  expose it as a `LearnedDetector` behind the same interface.
-- **Live tracking.** Show the current positions of the Sentinel-2 constellation from
-  CelesTrak, refreshed at most every two hours.
-
 ## Data
 
 Imagery: Copernicus Sentinel-2 L2A data via the
 [Microsoft Planetary Computer](https://planetarycomputer.microsoft.com/). Orbital elements:
 [Space-Track.org](https://www.space-track.org/), fetched with your own account and cached
-locally only.
+locally only. Change labels for the learned detector:
+[OSCD](https://rcdaudt.github.io/oscd/) (Daudt et al., 2018), CC BY-NC-SA, downloaded by
+`make ml-data` and kept local.

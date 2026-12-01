@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -98,7 +100,10 @@ def test_new_detectors_nodata() -> None:
     assert r.mask.tolist() == [NODATA, NODATA]
 
 
-def test_registry_has_all() -> None:
-    assert set(DETECTOR_NAMES) == {"ndvi", "mndwi", "nbr"}
+def test_registry_has_all(tmp_path: Path) -> None:
+    from tests.onnx_fixtures import make_model
+
+    assert set(DETECTOR_NAMES) == {"ndvi", "mndwi", "nbr", "urban"}
+    make_model(tmp_path)
     for name in DETECTOR_NAMES:
-        assert get_detector(name).name == name
+        assert get_detector(name, models_dir=tmp_path).name == name

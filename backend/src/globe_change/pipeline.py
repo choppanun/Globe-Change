@@ -80,12 +80,13 @@ def _reflectance(ds: xr.Dataset, bands: tuple[str, ...], baseline: str) -> Bands
 
 
 def analyze(req: AnalysisRequest, stac: StacSource, loader: BandLoader, tles: TleSource,
-            out_dir: Path) -> AnalysisResult:
+            out_dir: Path, models_dir: Path = Path("models")) -> AnalysisResult:
     """Run the full analysis and write before.png, after.png, change.png into `out_dir`.
 
-    Raises SceneError subclasses (user-facing) when no usable scene pair exists.
+    Raises SceneError subclasses (user-facing) when no usable scene pair exists, and
+    ModelNotTrainedError for the learned detector without a model in `models_dir`.
     """
-    detector = get_detector(req.detector)
+    detector = get_detector(req.detector, models_dir)
     epsg = req.bbox.utm_epsg()
 
     before = _choose(req, req.before, stac, loader, epsg)

@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from globe_change.api.app import create_app
 from globe_change.config import Settings
+from globe_change.detectors.learned import model_fingerprint
 from globe_change.orbits.platforms import NORAD_IDS
 from globe_change.orbits.service import MAX_MISS_KM
 from globe_change.presets import PRESETS
@@ -22,12 +23,15 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 @pytest.fixture(scope="module")
 def client() -> TestClient:
     # Reuse the developer's cache (backend/.cache) and .env so repeated runs are fast.
-    settings = Settings(_env_file=BACKEND_DIR / ".env", cache_dir=BACKEND_DIR / ".cache")  # type: ignore[call-arg]
+    settings = Settings(_env_file=BACKEND_DIR / ".env", cache_dir=BACKEND_DIR / ".cache",  # type: ignore[call-arg]
+                        models_dir=BACKEND_DIR / "models")
     return TestClient(create_app(settings))
 
 
 @pytest.mark.parametrize("preset", PRESETS, ids=[p.id for p in PRESETS])
 def test_preset_end_to_end(client: TestClient, preset) -> None:  # type: ignore[no-untyped-def]
+    if preset.detector == "urban" and model_fingerprint(BACKEND_DIR / "models") is None:
+        pytest.skip("urban model not trained (run `make train`)")
     body = {
         "bbox": preset.bbox.as_list(),
         "before": preset.before.isoformat(),
