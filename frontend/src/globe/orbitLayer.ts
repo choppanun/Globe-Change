@@ -1,5 +1,7 @@
 import {
   ArcType,
+  ColorMaterialProperty,
+  ConstantProperty,
   Cartesian2,
   Cartesian3,
   Color,
@@ -47,4 +49,13 @@ export function showOrbit(viewer: Viewer, samples: OrbitSample[], at: OrbitSampl
     },
   });
   return [track, sat, nadir];
+}
+
+/** Highlight one date's orbit: full opacity for the active side, faded for the other. */
+export function setOrbitOpacity(entities: Entity[], color: Color, alpha: number): void {
+  const [track, sat, nadir] = entities;
+  if (track?.polyline) track.polyline.material = new ColorMaterialProperty(color.withAlpha(0.85 * alpha));
+  if (nadir?.polyline) nadir.polyline.material = new ColorMaterialProperty(color.withAlpha(0.5 * alpha));
+  if (sat?.point) sat.point.color = new ConstantProperty(color.withAlpha(alpha));
+  if (sat?.label) sat.label.fillColor = new ConstantProperty(Color.WHITE.withAlpha(Math.max(alpha, 0.4)));
 }

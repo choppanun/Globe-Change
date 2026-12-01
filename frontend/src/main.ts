@@ -1,12 +1,15 @@
-import { Color, JulianDate, type Entity } from "cesium";
+import { Color, type Entity } from "cesium";
 import { analyze, fetchPresets } from "./api";
+import { validateBbox, validateDates } from "./bbox";
+import { startRectangleDraw } from "./globe/draw";
 import { bboxRectangle, showResult, type ResultLayers } from "./globe/layers";
-import { showOrbit } from "./globe/orbitLayer";
+import { setOrbitOpacity, showOrbit } from "./globe/orbitLayer";
+import { enableSwipe } from "./globe/swipe";
 import { createViewer } from "./globe/viewer";
 import { positionAt, sampleOrbit } from "./orbit";
 import "./styles.css";
-import type { AnalyzeResponse, Preset, Side } from "./types";
-import { renderPanel } from "./ui/panel";
+import type { AnalyzeResponse, BBox, Detector, Preset, Side } from "./types";
+import { renderPanel, type FormValues } from "./ui/panel";
 
 const ORBIT_COLORS: Record<Side, Color> = { before: Color.CYAN, after: Color.ORANGE };
 
@@ -14,46 +17,78 @@ const viewer = createViewer(document.getElementById("globe")!);
 // Dev-only handle for poking at the scene from the browser console.
 if (import.meta.env.DEV) (window as unknown as { viewer: typeof viewer }).viewer = viewer;
 
-let preset: Preset | null = null;
+const state: { presets: Preset[]; bbox: BBox | null; form: FormValues } = {
+  presets: [],
+  bbox: null,
+  form: { before: "", after: "", detector: "ndvi" as Detector },
+};
 let result: AnalyzeResponse | null = null;
 let layers: ResultLayers | null = null;
-let orbitEntities: Entity[] = [];
-let side: Side = "before";
+let disposeSwipe: (() => void) | null = null;
+let cancelDraw: (() => void) | null = null;
+let orbits: Partial<Record<Side, Entity[]>> = {};
+let aoiOutline: Entity | null = null;
 
-function applySide(s: Side): void {
-  side = s;
-  if (layers) {
-    layers.before.show = s === "before";
-    layers.after.show = s === "after";
+function flyTo(b: BBox, duration = 2): void {
+  viewer.camera.flyTo({ destination: bboxRectangle(b), duration });
+}
+
+function showAoiOutline(b: BBox | null): void {
+  if (aoiOutline) viewer.entities.remove(aoiOutline);
+  aoiOutline = b
+    ? viewer.entities.add({
+        rectangle: { coordinates: bboxRectangle(b), fill: false, outline: true, outlineColor: Color.YELLOW, height: 0 },
+      })
+    : null;
+}
+
+function validate(): void {
+  const msg = state.bbox ? validateBbox(state.bbox) : "Choose a preset or draw an area.";
+  panel.setValidation(msg ?? validateDates(state.form.before, state.form.after));
+}
+
+function clearResult(): void {
+  disposeSwipe?.();
+  disposeSwipe = null;
+  layers?.remove();
+  layers = null;
+  for (const es of Object.values(orbits)) for (const e of es) viewer.entities.remove(e);
+  orbits = {};
+  result = null;
+  panel.setResult(null);
+}
+
+function highlight(side: Side): void {
+  for (const s of ["before", "after"] as const) {
+    const es = orbits[s];
+    if (es) setOrbitOpacity(es, ORBIT_COLORS[s], s === side ? 1 : 0.3);
   }
-  panel.setInfo(result?.[s] ?? null, s, result?.change.area_km2);
+  panel.setActiveSide(side);
 }
 
 function drawOrbits(res: AnalyzeResponse): void {
-  for (const e of orbitEntities) viewer.entities.remove(e);
-  orbitEntities = [];
   for (const s of ["before", "after"] as const) {
     const orbit = res[s].orbit;
     if (!orbit) continue;
     const at = new Date(orbit.overpass_time);
     const label = `${res[s].platform} · ${s} · ${orbit.overpass_time.slice(0, 16).replace("T", " ")} UTC`;
-    orbitEntities.push(...showOrbit(viewer, sampleOrbit(orbit.tle, at), positionAt(orbit.tle, at), ORBIT_COLORS[s], label));
+    orbits[s] = showOrbit(viewer, sampleOrbit(orbit.tle, at), positionAt(orbit.tle, at), ORBIT_COLORS[s], label);
   }
 }
 
 async function run(): Promise<void> {
-  if (!preset) return;
+  if (!state.bbox) return;
   panel.setError(null);
   panel.setBusy(true);
   try {
-    const res = await analyze({ bbox: preset.bbox, before: preset.before, after: preset.after, detector: preset.detector });
-    layers?.remove();
+    const res = await analyze({ bbox: state.bbox, ...state.form });
+    clearResult();
     result = res;
     layers = await showResult(viewer, res);
     drawOrbits(res);
-    panel.setResultControlsEnabled(true);
-    applySide(side);
-    viewer.camera.flyTo({ destination: bboxRectangle(res.bounds) });
+    panel.setResult(res);
+    disposeSwipe = enableSwipe(viewer, layers, res.bounds, highlight);
+    flyTo(res.bounds);
   } catch (e) {
     panel.setError(e instanceof Error ? e.message : String(e));
   } finally {
@@ -61,28 +96,67 @@ async function run(): Promise<void> {
   }
 }
 
+function selectPreset(p: Preset): void {
+  state.bbox = p.bbox;
+  state.form = { before: p.before, after: p.after, detector: p.detector };
+  panel.setPresetSelection(p);
+  panel.setForm(state.form);
+  panel.setBbox(p.bbox);
+  showAoiOutline(p.bbox);
+  validate();
+  flyTo(p.bbox);
+}
+
 const panel = renderPanel(document.getElementById("panel")!, {
+  onPreset: (id) => {
+    const p = state.presets.find((x) => x.id === id);
+    if (p) selectPreset(p);
+  },
+  onDraw: () => {
+    if (cancelDraw) {
+      cancelDraw();
+      return;
+    }
+    panel.setDrawing(true);
+    const done = () => {
+      cancelDraw = null;
+      panel.setDrawing(false);
+    };
+    cancelDraw = startRectangleDraw(
+      viewer,
+      (b) => {
+        done();
+        state.bbox = b;
+        panel.setPresetSelection(null);
+        panel.setBbox(b);
+        showAoiOutline(b);
+        validate();
+      },
+      done,
+    );
+  },
+  onFormChange: (v) => {
+    state.form = v;
+    validate();
+  },
   onRun: () => void run(),
-  onToggleSide: applySide,
   onToggleMask: (on) => {
     if (layers) layers.change.show = on;
   },
   onZoomAoi: () => {
-    const b = result?.bounds ?? preset?.bbox;
-    if (b) viewer.camera.flyTo({ destination: bboxRectangle(b) });
+    const b = result?.bounds ?? state.bbox;
+    if (b) flyTo(b, 1.5);
   },
   onZoomOrbit: () => {
-    if (orbitEntities.length) void viewer.flyTo(orbitEntities);
+    const all = Object.values(orbits).flat();
+    if (all.length) void viewer.flyTo(all);
   },
 });
 
-viewer.clock.currentTime = JulianDate.now();
-
 fetchPresets()
   .then((presets) => {
-    preset = presets[0] ?? null;
-    if (!preset) return;
-    panel.setPreset(preset);
-    viewer.camera.flyTo({ destination: bboxRectangle(preset.bbox), duration: 2 });
+    state.presets = presets;
+    panel.setPresets(presets);
+    if (presets[0]) selectPreset(presets[0]);
   })
   .catch((e: unknown) => panel.setError(e instanceof Error ? e.message : String(e)));
