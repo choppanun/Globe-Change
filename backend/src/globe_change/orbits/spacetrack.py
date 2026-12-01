@@ -55,8 +55,8 @@ def _parse_epoch(s: str) -> datetime:
     return datetime.fromisoformat(s).replace(tzinfo=UTC)
 
 
-def _fmt(t: datetime) -> str:
-    return t.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S")
+def _day(t: datetime) -> str:
+    return t.astimezone(UTC).strftime("%Y-%m-%d")
 
 
 class SpaceTrackClient:
@@ -102,8 +102,10 @@ class SpaceTrackClient:
         self._logged_in = True
 
     def _query(self, norad_id: int, when: datetime) -> list[dict[str, Any]]:
-        start = _fmt(when - timedelta(days=SEARCH_DAYS))
-        end = _fmt(when + timedelta(days=SEARCH_DAYS))
+        # Whole days, Space-Track's documented range syntax; the end day is widened by one
+        # so the window still covers `when + SEARCH_DAYS` whatever the time of day.
+        start = _day(when - timedelta(days=SEARCH_DAYS))
+        end = _day(when + timedelta(days=SEARCH_DAYS + 1))
         path = (f"/basicspacedata/query/class/gp_history/NORAD_CAT_ID/{norad_id}"
                 f"/EPOCH/{start}--{end}/orderby/EPOCH asc/format/json")
         r = self._request("GET", path)

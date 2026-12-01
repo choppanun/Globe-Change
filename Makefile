@@ -1,4 +1,9 @@
-.PHONY: dev dev-backend dev-frontend test test-backend test-frontend lint lint-backend lint-frontend clean-cache
+.PHONY: setup dev dev-backend dev-frontend test test-backend test-frontend lint lint-backend lint-frontend clean-cache
+
+# Install backend (uv) and frontend (npm) dependencies.
+setup:
+	cd backend && uv sync
+	cd frontend && npm ci
 
 # Backend on :8000, frontend on :5173 (proxies /api and /results to the backend).
 dev:

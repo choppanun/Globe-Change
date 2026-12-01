@@ -71,8 +71,9 @@ def test_query_shape(tmp_path: Path) -> None:
     server = Server()
     client(tmp_path, server).tle_near(42063, T)
     [url] = server.queries
-    window = "2023-07-07T14:05:00--2023-07-13T14:05:00"
-    assert f"/class/gp_history/NORAD_CAT_ID/42063/EPOCH/{window}" in url
+    # Whole days, as in Space-Track's documented range syntax; end widened to cover T+3d.
+    window = "2023-07-07--2023-07-14"
+    assert f"/class/gp_history/NORAD_CAT_ID/42063/EPOCH/{window}/" in url
     assert url.endswith("/format/json")
 
 
