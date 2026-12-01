@@ -55,6 +55,15 @@ Each was tuned against real scenes; the reasoning sits next to each one in
 You can also **Draw area** (two clicks, each side ≤ 30 km) and pick your own dates and
 detector.
 
+### Live satellites
+
+Tick **Live satellites** to see where Sentinel-2A, 2B and 2C are right now, each moving in
+real time with its next ~100 minutes of ground track. Current element sets come from
+[CelesTrak](https://celestrak.org/) through the backend, which caches them and asks
+CelesTrak again at most every two hours. If CelesTrak is unreachable it keeps showing the
+last elements and the panel marks them stale. Live satellites are drawn in grey, so they
+can't be confused with the cyan/orange orbits of the satellites that took your images.
+
 ## How it works
 
 ```mermaid

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { analyze, ApiError, fetchPresets } from "../src/api";
+import { analyze, ApiError, fetchLiveTles, fetchPresets } from "../src/api";
 import type { AnalyzeRequest, AnalyzeResponse } from "../src/types";
 
 const REQ: AnalyzeRequest = {
@@ -77,5 +77,18 @@ describe("fetchPresets", () => {
     const presets = await fetchPresets();
     expect(presets[0]?.id).toBe("rondonia");
     expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/presets");
+  });
+});
+
+describe("fetchLiveTles", () => {
+  it("GETs /api/live/tles", async () => {
+    const fetchMock = stubFetch(200, { fetched_at: "2026-12-01T10:00:00Z", stale: false, satellites: [] });
+    const r = await fetchLiveTles();
+    expect(r.stale).toBe(false);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/live/tles");
+  });
+  it("throws ApiError with detail on 503", async () => {
+    stubFetch(503, { detail: "CelesTrak unreachable and no cached elements" });
+    await expect(fetchLiveTles()).rejects.toThrow(/CelesTrak/);
   });
 });

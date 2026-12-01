@@ -15,12 +15,19 @@ from globe_change.api.models import (
     AnalyzeRequest,
     AnalyzeResponse,
     ChangeModel,
+    LiveTleModel,
+    LiveTlesResponse,
     OrbitModel,
     PresetModel,
     SceneModel,
 )
 from globe_change.config import PIPELINE_VERSION, Settings
 from globe_change.geo import BBox
+from globe_change.orbits.celestrak import (
+    CelesTrakClient,
+    LiveTleSource,
+    LiveTlesUnavailableError,
+)
 from globe_change.orbits.service import OrbitInfo, OrbitUnavailable
 from globe_change.orbits.spacetrack import NullTleSource, SpaceTrackClient, TleSource
 from globe_change.pipeline import AnalysisRequest, AnalysisResult, SceneSummary, analyze
@@ -35,6 +42,7 @@ class Deps:
     stac: StacSource
     loader: BandLoader
     tles: TleSource
+    live: LiveTleSource | None = None  # None -> CelesTrakClient on the cache dir
 
 
 def default_deps(settings: Settings) -> Deps:
@@ -48,6 +56,7 @@ def default_deps(settings: Settings) -> Deps:
         stac=PlanetaryComputerStac(settings.cache_dir),
         loader=CachedBandLoader(OdcBandLoader(), settings.cache_dir),
         tles=tles,
+        live=CelesTrakClient(settings.cache_dir),
     )
 
 
@@ -110,6 +119,7 @@ def create_app(settings: Settings | None = None, deps: Deps | None = None) -> Fa
     settings = settings or Settings()
     deps = deps or default_deps(settings)
     results_dir = Path(settings.cache_dir) / "results"
+    live: LiveTleSource = deps.live or CelesTrakClient(settings.cache_dir)
 
     app = FastAPI(title="Globe-Change", version=PIPELINE_VERSION)
 
@@ -141,6 +151,22 @@ def create_app(settings: Settings | None = None, deps: Deps | None = None) -> Fa
             tmp.write_text(response.model_dump_json())
             tmp.replace(cached)
         return response
+
+    @app.get("/api/live/tles", response_model=LiveTlesResponse)
+    async def live_tles() -> LiveTlesResponse:
+        try:
+            data = await run_in_threadpool(live.live_tles)
+        except LiveTlesUnavailableError as e:
+            raise HTTPException(status_code=503, detail=str(e)) from e
+        return LiveTlesResponse(
+            fetched_at=data.fetched_at,
+            stale=data.stale,
+            satellites=[
+                LiveTleModel(platform=s.platform, norad_id=s.norad_id,
+                             tle=(s.line1, s.line2), epoch=s.epoch)
+                for s in data.satellites
+            ],
+        )
 
     results_dir.mkdir(parents=True, exist_ok=True)
     app.mount("/results", StaticFiles(directory=results_dir), name="results")

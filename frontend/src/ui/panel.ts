@@ -16,6 +16,7 @@ export interface PanelHandlers {
   onToggleMask(on: boolean): void;
   onZoomAoi(): void;
   onZoomOrbit(): void;
+  onToggleLive(on: boolean): void;
 }
 
 export interface Panel {
@@ -30,6 +31,7 @@ export interface Panel {
   setError(msg: string | null): void;
   setResult(res: AnalyzeResponse | null): void;
   setActiveSide(side: Side): void;
+  setLiveStatus(text: string | null): void;
 }
 
 const CUSTOM = "__custom";
@@ -102,7 +104,17 @@ export function renderPanel(root: HTMLElement, h: PanelHandlers): Panel {
   controls.append(maskLabel, legend, zoom);
 
   const info = el("section", { class: "info" });
-  root.append(aoi, form, validation, run, spinner, error, controls, info);
+
+  // --- Live constellation -------------------------------------------------------------
+  const live = el("section", { class: "group live" });
+  const liveLabel = el("label");
+  const liveToggle = el("input", { type: "checkbox" });
+  liveToggle.addEventListener("change", () => h.onToggleLive(liveToggle.checked));
+  liveLabel.append(liveToggle, " Live satellites (where Sentinel-2 is now)");
+  const liveStatus = el("p", { class: "muted small", hidden: "" });
+  live.append(liveLabel, liveStatus);
+
+  root.append(aoi, form, validation, run, spinner, error, controls, info, live);
 
   let result: AnalyzeResponse | null = null;
   let side: Side = "before";
@@ -203,6 +215,10 @@ export function renderPanel(root: HTMLElement, h: PanelHandlers): Panel {
     setActiveSide(s) {
       side = s;
       renderInfo();
+    },
+    setLiveStatus(text) {
+      liveStatus.hidden = text === null;
+      liveStatus.textContent = text ?? "";
     },
   };
 }

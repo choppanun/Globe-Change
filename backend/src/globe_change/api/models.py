@@ -87,3 +87,16 @@ class PresetModel(BaseModel):
     before: date
     after: date
     detector: str
+
+
+class LiveTleModel(BaseModel):
+    platform: str
+    norad_id: int
+    tle: tuple[str, str]
+    epoch: datetime
+
+
+class LiveTlesResponse(BaseModel):
+    fetched_at: datetime
+    stale: bool
+    satellites: list[LiveTleModel]

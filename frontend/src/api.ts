@@ -1,4 +1,4 @@
-import type { AnalyzeRequest, AnalyzeResponse, Preset } from "./types";
+import type { AnalyzeRequest, AnalyzeResponse, LiveTles, Preset } from "./types";
 
 export class ApiError extends Error {
   readonly status: number | null;
@@ -53,4 +53,8 @@ export function analyze(req: AnalyzeRequest): Promise<AnalyzeResponse> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify(req),
   });
+}
+
+export function fetchLiveTles(): Promise<LiveTles> {
+  return request<LiveTles>("/api/live/tles");
 }

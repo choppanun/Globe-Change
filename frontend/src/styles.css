@@ -117,3 +117,5 @@ h3.side.after { color: #fdba74; }
 }
 .swipe-tag.left { right: 10px; color: #67e8f9; }
 .swipe-tag.right { left: 10px; color: #fdba74; }
+
+.live { border-top: 1px solid var(--line); padding-top: 10px; }

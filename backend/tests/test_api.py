@@ -137,3 +137,35 @@ def test_same_scene_is_422(tmp_path: Path) -> None:
 
 def test_unknown_result_404(client: TestClient) -> None:
     assert client.get("/results/deadbeef/change.png").status_code == 404
+
+
+class FakeLive:
+    def __init__(self, fail: bool = False) -> None:
+        self.fail = fail
+
+    def live_tles(self):  # type: ignore[no-untyped-def]
+        from globe_change.orbits.celestrak import LiveTle, LiveTles, LiveTlesUnavailableError
+
+        if self.fail:
+            raise LiveTlesUnavailableError("CelesTrak unreachable and no cached elements")
+        t = datetime(2026, 11, 30, 12, tzinfo=UTC)
+        sats = [LiveTle(f"Sentinel-2{c}", n, f"1 {n}", f"2 {n}", t)
+                for c, n in (("A", 40697), ("B", 42063), ("C", 60989))]
+        return LiveTles(fetched_at=t, stale=False, satellites=sats)
+
+
+def test_live_tles_ok(tmp_path: Path) -> None:
+    deps = Deps(FakeStac(), FakeLoader(), NullTleSource(), live=FakeLive())
+    r = TestClient(create_app(Settings(cache_dir=tmp_path), deps)).get("/api/live/tles")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["stale"] is False and len(body["satellites"]) == 3
+    assert body["satellites"][0] == {"platform": "Sentinel-2A", "norad_id": 40697,
+                                     "tle": ["1 40697", "2 40697"],
+                                     "epoch": "2026-11-30T12:00:00Z"}
+
+
+def test_live_tles_unavailable_is_503(tmp_path: Path) -> None:
+    deps = Deps(FakeStac(), FakeLoader(), NullTleSource(), live=FakeLive(fail=True))
+    r = TestClient(create_app(Settings(cache_dir=tmp_path), deps)).get("/api/live/tles")
+    assert r.status_code == 503 and "CelesTrak" in r.json()["detail"]

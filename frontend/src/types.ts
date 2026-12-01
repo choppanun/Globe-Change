@@ -52,3 +52,16 @@ export interface AnalyzeResponse {
   after: SceneInfo;
   change: ChangeInfo;
 }
+
+export interface LiveTle {
+  platform: string;
+  norad_id: number;
+  tle: [string, string];
+  epoch: string;
+}
+
+export interface LiveTles {
+  fetched_at: string;
+  stale: boolean;
+  satellites: LiveTle[];
+}

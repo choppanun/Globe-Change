@@ -1,14 +1,16 @@
 import { Color, type Entity } from "cesium";
-import { analyze, fetchPresets } from "./api";
+import { analyze, fetchLiveTles, fetchPresets } from "./api";
 import { validateBbox, validateDates } from "./bbox";
 import { startRectangleDraw } from "./globe/draw";
+import { startLive } from "./globe/liveLayer";
 import { bboxRectangle, showResult, type ResultLayers } from "./globe/layers";
 import { setOrbitOpacity, showOrbit } from "./globe/orbitLayer";
 import { enableSwipe } from "./globe/swipe";
 import { createViewer } from "./globe/viewer";
+import { dataAge, needsRefresh } from "./live";
 import { positionAt, sampleOrbit } from "./orbit";
 import "./styles.css";
-import type { AnalyzeResponse, BBox, Detector, Preset, Side } from "./types";
+import type { AnalyzeResponse, BBox, Detector, LiveTles, Preset, Side } from "./types";
 import { renderPanel, type FormValues } from "./ui/panel";
 
 const ORBIT_COLORS: Record<Side, Color> = { before: Color.CYAN, after: Color.ORANGE };
@@ -28,6 +30,50 @@ let disposeSwipe: (() => void) | null = null;
 let cancelDraw: (() => void) | null = null;
 let orbits: Partial<Record<Side, Entity[]>> = {};
 let aoiOutline: Entity | null = null;
+
+// --- Live constellation ---------------------------------------------------------------
+const LIVE_CHECK_MS = 15 * 60_000;
+let liveData: LiveTles | null = null;
+let stopLive: (() => void) | null = null;
+let liveTimers: number[] = [];
+
+function showLiveAge(): void {
+  if (liveData) panel.setLiveStatus(dataAge(liveData.fetched_at, liveData.stale, new Date()));
+}
+
+async function loadLive(): Promise<void> {
+  try {
+    const data = await fetchLiveTles();
+    if (!liveTimers.length) return; // toggled off while loading
+    stopLive?.();
+    liveData = data;
+    stopLive = startLive(viewer, data);
+    showLiveAge();
+  } catch (e) {
+    panel.setLiveStatus(`Live data unavailable: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
+function setLive(on: boolean): void {
+  for (const t of liveTimers) window.clearInterval(t);
+  liveTimers = [];
+  if (!on) {
+    stopLive?.();
+    stopLive = null;
+    liveData = null;
+    panel.setLiveStatus(null);
+    return;
+  }
+  panel.setLiveStatus("Loading current elements…");
+  liveTimers = [
+    window.setInterval(showLiveAge, 60_000),
+    // The backend refetches from CelesTrak at most every 2 h; this only picks that up.
+    window.setInterval(() => {
+      if (liveData && needsRefresh(liveData.fetched_at, new Date())) void loadLive();
+    }, LIVE_CHECK_MS),
+  ];
+  void loadLive();
+}
 
 function flyTo(b: BBox, duration = 2): void {
   viewer.camera.flyTo({ destination: bboxRectangle(b), duration });
@@ -152,6 +198,7 @@ const panel = renderPanel(document.getElementById("panel")!, {
     const all = Object.values(orbits).flat();
     if (all.length) void viewer.flyTo(all);
   },
+  onToggleLive: setLive,
 });
 
 fetchPresets()
