@@ -1,6 +1,7 @@
 # Learned urban-change detector: results
 
-Status: data prepared (21 of 24 cities); training and evaluation pending.
+Status: trained and evaluated once on the 9 test cities. On the test cities the model
+scores F1 0.45 against 0.12 for the ΔNDBI baseline (pooled, valid pixels only).
 
 ## Data provenance
 
@@ -36,3 +37,80 @@ training and from every metric, exactly as the app excludes them from its change
 Sen2Cor's older (02.xx) processing flags some bright buildings as cloud, so this removes
 **5.6 % of all change pixels** overall: up to 12–17 % in Abu Dhabi, Pisa, Cupertino, Norcia
 and Paris. All scores below are therefore on valid pixels only.
+
+## Training
+
+`make train` (`gc_ml/train.py`), about 4 minutes on an Apple-silicon GPU (MPS).
+
+- **Model:** FC-Siam-diff, 5 levels (16-256 channels), 1.9 M parameters. The encoder is shared
+  by both dates; the decoder sees |enc(before) − enc(after)|, so swapping dates gives the
+  same output. Any H × W works (no tiling needed for OSCD-sized cities).
+- **Data:** the 12 train cities minus 2 held out for validation (Hong Kong, Rennes), so 10
+  for training. Random 128 × 128 patches (about twice the training area per epoch), flips and
+  90° rotations, per-band normalisation from the training pixels, NaN → band mean.
+- **Loss:** BCE with a positive-class weight, plus soft Dice, both only over valid labelled
+  pixels. AdamW, lr 1e-3 with cosine decay, batch 16, 40 epochs, seed 42.
+- **Selection (validation only):** the checkpoint and threshold with the best F1 on the two
+  validation cities, threshold searched over 0.05-0.95.
+- **Two runs, one change.** With the class weight at the full negatives/positives ratio
+  (46.6), validation peaked at F1 0.471 (epoch 9), but from epoch 10 its best threshold sat
+  at the top of the grid (0.95): the model over-predicted change. With √ratio (6.8),
+  validation peaked at 0.473 (epoch 2, threshold 0.60), inside the grid. The second run is
+  the shipped one (`urban.json` records it). Only validation numbers were used to choose.
+- **Caveat:** validation F1 swings by ±0.05 between epochs and both runs reach their best
+  early, so with 10 small training cities the model is data-limited and checkpoint choice
+  on 2 cities is noisy. More epochs didn't help: training loss kept falling while
+  validation F1 drifted down.
+- **Export:** ONNX (opset 17) with normalisation and the NaN fill inside the graph; inputs
+  `before`/`after` in reflectance, output `prob`. onnxruntime matches PyTorch to 3e-6 on a
+  whole validation city, clouds included.
+
+## Test results
+
+<!-- results:start -->
+Test cities: 9 (brasilia, chongqing, dubai, lasvegas, milano, montpellier, norcia, saclay_w, valencia). Scored on pixels valid on both dates; pooled over all test pixels.
+
+| Method | Threshold (chosen on) | Precision | Recall | F1 | IoU |
+|---|---|---|---|---|---|
+| FC-Siam-diff (ONNX) | p ≥ 0.60 (validation) | 0.351 | 0.621 | 0.448 | 0.289 |
+| ΔNDBI baseline | Δ ≥ 0.10 (train) | 0.088 | 0.166 | 0.115 | 0.061 |
+
+| City | Change share | F1 model | F1 ΔNDBI |
+|---|---|---|---|
+| brasilia | 2.6% | 0.407 | 0.029 |
+| chongqing | 6.7% | 0.350 | 0.248 |
+| dubai | 9.9% | 0.538 | 0.152 |
+| lasvegas | 7.7% | 0.650 | 0.250 |
+| milano | 0.9% | 0.343 | 0.030 |
+| montpellier | 6.8% | 0.736 | 0.134 |
+| norcia | 1.2% | 0.300 | 0.020 |
+| saclay_w | 1.1% | 0.158 | 0.011 |
+| valencia | 0.4% | 0.014 | 0.010 |
+
+Examples (`ml/artifacts/examples/`, git-ignored): best model F1 = montpellier, median model F1 = chongqing, worst model F1 = valencia.
+<!-- results:end -->
+
+
+### Reading
+
+- **The model is clearly better than the index baseline,** on every test city and roughly
+  4× in pooled F1. ΔNDBI mostly fires on noise: bright roofs, bare fields and road edges all
+  shift NDBI between dates, so its tuned threshold gets neither precision nor recall.
+- **Where it works:** large, compact construction on previously open ground. Montpellier
+  (F1 0.74: a new rail/motorway corridor and housing blocks), Las Vegas (0.65), Dubai (0.54).
+- **Where it fails:**
+  - **Agricultural change reads as urban change.** In Valencia (0.4 % labelled change) it
+    marks large areas of fields whose crops changed between dates, so precision collapses
+    (F1 0.01). Expect the same on peri-urban farmland in the app.
+  - **Missed construction.** In Chongqing it finds the outlines of most new sites but under-
+    segments them, so recall is low (F1 0.35). Saclay-W and Norcia (F1 0.16 and 0.30) have
+    small, scattered changes that 10 m pixels barely resolve.
+- **Recall over precision.** Pooled recall 0.62, precision 0.35: in the app, expect real new
+  construction to be flagged along with false alarms that are mostly fields.
+- **Not comparable to the OSCD paper.** Daudt et al. trained on all 13 L1C bands with
+  OSCD's original pixels, scored all pixels and had all 14 training cities. This is 6 L2A
+  bands on a re-fetched grid, minus cloud-flagged pixels, with 10 training cities. The
+  numbers here describe what the app will actually run.
+- **Test cities were scored once,** after the model and both thresholds were fixed.
+  (`make eval` was run a second time only to fix a figure caption; the numbers were
+  identical.)

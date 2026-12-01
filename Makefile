@@ -1,4 +1,4 @@
-.PHONY: setup dev dev-backend dev-frontend test test-backend test-frontend lint lint-backend lint-frontend test-ml lint-ml ml-data clean-cache
+.PHONY: setup dev dev-backend dev-frontend test test-backend test-frontend lint lint-backend lint-frontend test-ml lint-ml ml-data train eval clean-cache
 
 # Install backend (uv) and frontend (npm) dependencies.
 setup:
@@ -41,6 +41,12 @@ lint-ml:
 # Learned detector: download OSCD + build L2A-realigned pairs, train, evaluate.
 ml-data:
 	cd ml && uv run python -m gc_ml.oscd && uv run python -m gc_ml.prepare
+
+train:
+	cd ml && uv run python -m gc_ml.train
+
+eval:
+	cd ml && uv run python -m gc_ml.evaluate
 
 clean-cache:
 	rm -rf backend/.cache
