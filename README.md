@@ -4,7 +4,7 @@ Pick an area on a 3D globe and two dates. Globe-Change finds the clearest Sentin
 near each date, maps what changed between them (forest loss, shrinking water, new land, burn
 scars, and new construction with a learned model), and shows **which satellite took each image, its orbit, and where it was at that moment.**
 
-![Demo: Ponta do Abunã deforestation preset with before/after swipe, change mask, and the orbits of the two satellites that took the images](docs/demo.gif)
+![Demo: the New Administrative Capital preset (learned urban-change detector) with before/after swipe over 2017 desert and the 2023 city, the change mask, and the orbit of the satellite that took both images](docs/demo.gif)
 
 ## Quickstart
 
