@@ -27,3 +27,9 @@ export function detectorLabel(d: Detector): string {
       return "Learned: urban change (U-Net)";
   }
 }
+
+/** Which detector the legend describes: the one behind the mask on screen if there is a
+ *  result (changing the select doesn't change that mask), otherwise the one selected. */
+export function legendDetector(resultDetector: Detector | null, selected: Detector): Detector {
+  return resultDetector ?? selected;
+}

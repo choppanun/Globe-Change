@@ -1,4 +1,4 @@
-import { DETECTORS, detectorLabel, maskLegend } from "../labels";
+import { DETECTORS, detectorLabel, legendDetector, maskLegend } from "../labels";
 import { EARLIEST_DATE, sideLengthsKm } from "../bbox";
 import type { AnalyzeResponse, BBox, Detector, Preset, SceneInfo, Side } from "../types";
 
@@ -74,6 +74,7 @@ export function renderPanel(root: HTMLElement, h: PanelHandlers): Panel {
   for (const d of DETECTORS) detector.append(el("option", { value: d }, detectorLabel(d)));
   const values = (): FormValues => ({ before: before.value, after: after.value, detector: detector.value as Detector });
   for (const input of [before, after, detector]) input.addEventListener("change", () => h.onFormChange(values()));
+  detector.addEventListener("change", () => syncLegend());
   const form = el("section", { class: "group" });
   const dates = el("div", { class: "row" });
   dates.append(field("Before", before), field("After", after));
@@ -162,7 +163,8 @@ export function renderPanel(root: HTMLElement, h: PanelHandlers): Panel {
     info.append(el("p", { class: "area" }, parts.join(" · ")));
   };
 
-  renderLegend("ndvi");
+  const syncLegend = () => renderLegend(legendDetector(result?.change.detector ?? null, detector.value as Detector));
+  syncLegend();
 
   return {
     setPresets(presets) {
@@ -178,6 +180,7 @@ export function renderPanel(root: HTMLElement, h: PanelHandlers): Panel {
       before.value = v.before;
       after.value = v.after;
       detector.value = v.detector;
+      syncLegend();
     },
     setBbox(b) {
       if (!b) {
@@ -209,7 +212,7 @@ export function renderPanel(root: HTMLElement, h: PanelHandlers): Panel {
     setResult(res) {
       result = res;
       controls.disabled = res === null;
-      if (res) renderLegend(res.change.detector);
+      syncLegend();
       renderInfo();
     },
     setActiveSide(s) {
