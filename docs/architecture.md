@@ -78,8 +78,8 @@ Everything lives under the git-ignored `backend/.cache/` and is safe to delete
 ## Why the overpass is searched for
 
 On Sentinel-2 L2A, STAC `datetime` is the *datatake sensing start*, shared by every tile in
-a datatake that can last tens of minutes. Over Rondônia the real overpass is ~8 minutes
-later, about 3,400 km of ground track. The backend therefore propagates the historical TLE
+a datatake that can last tens of minutes. Across the presets the real overpass came 6–15
+minutes later, roughly 2,500–6,000 km of ground track. The backend therefore propagates the historical TLE
 at 1 s steps over [`datetime` − 5 min, `datetime` + 60 min] and takes the instant the
 sub-satellite point is closest to the AOI centre. If that is more than half a swath
 (145 km) away, the orbit is reported as unavailable rather than drawn in the wrong place.

@@ -15,8 +15,17 @@ import type { OrbitSample } from "../orbit";
 
 const toCartesian = (p: OrbitSample) => Cartesian3.fromDegrees(p.lon, p.lat, p.heightKm * 1000);
 
-/** Orbit track, the satellite at the overpass instant, and a nadir line to the ground. */
-export function showOrbit(viewer: Viewer, samples: OrbitSample[], at: OrbitSample, color: Color, label: string): Entity[] {
+/** Orbit track, the satellite at the overpass instant, and a nadir line to the ground.
+ *  `labelOffsetY` (px) keeps labels apart when two acquisitions share a ground track,
+ *  which is common: S2A, S2B and S2C fly the same tracks. */
+export function showOrbit(
+  viewer: Viewer,
+  samples: OrbitSample[],
+  at: OrbitSample,
+  color: Color,
+  label: string,
+  labelOffsetY = 0,
+): Entity[] {
   const track = viewer.entities.add({
     polyline: {
       positions: samples.map(toCartesian),
@@ -37,7 +46,7 @@ export function showOrbit(viewer: Viewer, samples: OrbitSample[], at: OrbitSampl
       style: LabelStyle.FILL_AND_OUTLINE,
       horizontalOrigin: HorizontalOrigin.LEFT,
       verticalOrigin: VerticalOrigin.CENTER,
-      pixelOffset: new Cartesian2(12, 0),
+      pixelOffset: new Cartesian2(12, labelOffsetY),
     },
   });
   const nadir = viewer.entities.add({

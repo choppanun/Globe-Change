@@ -72,7 +72,8 @@ function drawOrbits(res: AnalyzeResponse): void {
     if (!orbit) continue;
     const at = new Date(orbit.overpass_time);
     const label = `${res[s].platform} · ${s} · ${orbit.overpass_time.slice(0, 16).replace("T", " ")} UTC`;
-    orbits[s] = showOrbit(viewer, sampleOrbit(orbit.tle, at), positionAt(orbit.tle, at), ORBIT_COLORS[s], label);
+    const offsetY = s === "before" ? -12 : 12; // keep labels apart on shared ground tracks
+    orbits[s] = showOrbit(viewer, sampleOrbit(orbit.tle, at), positionAt(orbit.tle, at), ORBIT_COLORS[s], label, offsetY);
   }
 }
 

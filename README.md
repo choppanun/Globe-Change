@@ -4,7 +4,7 @@ Pick an area on a 3D globe and two dates. Globe-Change finds the clearest Sentin
 near each date, maps what changed between them (forest loss, shrinking water, new land, burn
 scars), and shows **which satellite took each image, its orbit, and where it was at that moment.**
 
-![Demo: Ponta do Abunã deforestation preset with before/after swipe and change mask](docs/demo.gif)
+![Demo: Ponta do Abunã deforestation preset with before/after swipe, change mask, and the orbits of the two satellites that took the images](docs/demo.gif)
 
 ## Quickstart
 
@@ -88,8 +88,8 @@ A few decisions that matter for correctness:
   that can last tens of minutes. Drawing the satellite at that instant can place it
   thousands of km from the AOI. The backend propagates the **historical** element set from
   Space-Track (not today's, which would be wrong by years) at 1 s steps and finds the moment
-  the ground track passes closest to the AOI. Over Rondônia the real pass came ~8 minutes
-  after `datetime`, about 3,400 km of ground track. If the closest pass is more than half a swath (145 km) away, the orbit is
+  the ground track passes closest to the AOI. Across the presets the real pass came 6–15
+  minutes after `datetime`, roughly 2,500–6,000 km of ground track. If the closest pass is more than half a swath (145 km) away, the orbit is
   reported as unavailable rather than drawn wrong.
 
 ## Detectors
